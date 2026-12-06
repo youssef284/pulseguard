@@ -2,8 +2,8 @@
 
 Deliberately knows nothing about patients beyond their id, and nothing
 about what a reading means. Today the simulator posts here; later a patient
-app does. Readings live behind a ReadingStore (store.py): in memory today,
-PostgreSQL next.
+app does. Readings live behind a ReadingStore (store.py): PostgreSQL when
+DATABASE_URL is set, otherwise in memory.
 """
 
 from typing import Optional
@@ -11,13 +11,23 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from db import database_url, make_engine
 from models import DailyReading, SimulationConfig
-from store import InMemoryReadingStore, ReadingStore
+from store import InMemoryReadingStore, PostgresReadingStore, ReadingStore
 
 app = FastAPI(title="PulseGuard Telemetry Service", version="0.3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-store: ReadingStore = InMemoryReadingStore()
+
+def make_store() -> ReadingStore:
+    """PostgreSQL when DATABASE_URL is set, otherwise memory."""
+    url = database_url()
+    if url is None:
+        return InMemoryReadingStore()
+    return PostgresReadingStore(make_engine(url))
+
+
+store: ReadingStore = make_store()
 
 # Set by the simulator so the dashboard can label demo time. Demo state only,
 # so it stays in memory.
@@ -27,7 +37,7 @@ SIMULATION: dict[str, Optional[float]] = {"seconds_per_day": None, "total_days":
 @app.get("/health")
 def health():
     patients_with_data, readings = store.counts()
-    return {"status": "ok", "service": "telemetry",
+    return {"status": "ok", "service": "telemetry", "storage": store.name,
             "patients_with_data": patients_with_data,
             "readings": readings}
 
