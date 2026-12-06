@@ -26,6 +26,12 @@ cd pulseguard-prototype
 
 ## Running with Docker Compose
 
+The first time only, create your local `.env` file and set your own passwords in it:
+
+```bash
+cp .env.example .env
+```
+
 Build and start all services:
 
 ```bash

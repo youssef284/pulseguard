@@ -8,6 +8,9 @@ venv/
 node_modules/
 frontend/dist/
 
+# Local secrets (copy .env.example to .env)
+.env
+
 # MkDocs build output (built and deployed by CI, not committed)
 site/
 

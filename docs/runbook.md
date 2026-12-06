@@ -6,13 +6,13 @@ This runbook provides instructions for operating and troubleshooting the PulseGu
 
 ## System Startup
 
-Start the full stack:
+Start the full stack (the first time, copy `.env.example` to `.env` and set your own passwords):
 
 ```bash
 docker compose up --build
 ```
 
-Expected result: five containers start in order. The dashboard is available at `http://localhost:3000`.
+Expected result: six containers start in order, PostgreSQL first. The dashboard is available at `http://localhost:3000`.
 
 ## System Shutdown
 

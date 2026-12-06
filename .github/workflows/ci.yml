@@ -79,5 +79,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Create .env from the example
+        run: cp .env.example .env
+
       - name: Build all images
         run: docker compose build
