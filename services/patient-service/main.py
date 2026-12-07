@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="PulseGuard Patient Service", version="0.3.0")
+app = FastAPI(title="PulseGuard Patient Service", version="0.4.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 WalkingAbility = Literal["unaided", "stick", "frame"]

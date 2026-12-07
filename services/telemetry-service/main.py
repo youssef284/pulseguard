@@ -22,7 +22,7 @@ from store import InMemoryReadingStore, PostgresReadingStore, ReadingStore
 
 log = logging.getLogger("telemetry")
 
-app = FastAPI(title="PulseGuard Telemetry Service", version="0.3.0")
+app = FastAPI(title="PulseGuard Telemetry Service", version="0.4.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 

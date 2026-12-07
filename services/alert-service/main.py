@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
     clients.close()
 
 
-app = FastAPI(title="PulseGuard Alert Service", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="PulseGuard Alert Service", version="0.4.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
