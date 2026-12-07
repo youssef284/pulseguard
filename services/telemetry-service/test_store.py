@@ -17,11 +17,14 @@ from datetime import datetime, timezone
 from functools import cache
 
 import pytest
+from sqlalchemy import insert
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 
 from db import database_url, make_engine
 from models import DailyReading
 from store import InMemoryReadingStore, PostgresReadingStore
+from tables import daily_readings
 
 TEST_DATABASE_URL = database_url("TEST_DATABASE_URL")
 REQUIRE_POSTGRES = os.getenv("REQUIRE_POSTGRES_TESTS", "false").lower() in ("1", "true", "yes")
@@ -125,3 +128,27 @@ def test_postgres_returns_what_memory_returns(postgres):
         assert postgres.upsert(r) == memory.upsert(r)
     assert postgres.list_for_patient(7) == memory.list_for_patient(7)
     assert postgres.counts() == memory.counts() == (1, 2)
+
+
+VALID_ROW = {"patient_id": 1, "day": 1, "steps": 2500, "resting_hr": 65, "sleep_hours": 7.0, "pain": 3}
+
+
+@needs_postgres
+def test_database_accepts_a_valid_row(postgres):
+    """Control for the test below: the row it starts from is valid."""
+    with postgres_engine().begin() as conn:
+        conn.execute(insert(daily_readings).values(VALID_ROW))
+    assert postgres.counts() == (1, 1)
+
+
+@needs_postgres
+@pytest.mark.parametrize("column, value", [
+    ("day", 0), ("steps", -1), ("resting_hr", 29), ("resting_hr", 201),
+    ("sleep_hours", -0.5), ("sleep_hours", 24.5), ("pain", -1), ("pain", 11),
+])
+def test_database_rejects_out_of_range_values(postgres, column, value):
+    """The table's CHECK constraints hold even when the API's validation is bypassed."""
+    with pytest.raises(IntegrityError):
+        with postgres_engine().begin() as conn:
+            conn.execute(insert(daily_readings).values({**VALID_ROW, column: value}))
+    assert postgres.counts() == (0, 0)

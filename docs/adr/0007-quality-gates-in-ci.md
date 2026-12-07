@@ -40,3 +40,7 @@ Option 3.
     - CI takes longer, and slow start-ups could cause false failures. Generous timeouts reduce the risk.
     - Running the PostgreSQL tests locally needs a `telemetry_test` database, created once.
     - The database's CHECK constraints are not yet covered by an automated test.
+
+## Updates
+
+- **7 December 2026:** the CHECK constraints are now covered: `test_store.py` inserts out-of-range rows directly and expects PostgreSQL to reject them.

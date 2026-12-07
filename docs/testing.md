@@ -122,7 +122,7 @@ pytest -v test_store.py
 
 Replace `PASSWORD` with `TELEMETRY_DB_PASSWORD` from `.env`. CI runs the same tests on every pull request to `main` (see the [CI/CD](cicd.md) page).
 
-Not yet covered by automated tests: the database's CHECK constraints, which were checked by hand when the table was created.
+The database's CHECK constraints are tested too: rows with out-of-range values, inserted directly so the API's validation is bypassed, must be rejected.
 
 ## End-to-End Smoke Test
 
