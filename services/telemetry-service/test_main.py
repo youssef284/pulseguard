@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 import main
 
@@ -8,9 +9,9 @@ client = TestClient(main.app)
 
 @pytest.fixture(autouse=True)
 def reset():
-    client.delete("/readings")
+    main.store.clear()
     yield
-    client.delete("/readings")
+    main.store.clear()
 
 
 def post_day(patient_id, day, **kw):
@@ -24,6 +25,22 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["service"] == "telemetry"
+
+
+class UnreachableStore:
+    """Stands in for PostgreSQL when the database is down."""
+    name = "postgres"
+
+    def counts(self):
+        raise OperationalError("SELECT count(*)", {}, Exception("connection refused"))
+
+
+def test_health_when_database_unreachable(monkeypatch):
+    monkeypatch.setattr(main, "store", UnreachableStore())
+    r = client.get("/health")
+    assert r.status_code == 503
+    assert r.json() == {"status": "unavailable", "service": "telemetry",
+                        "storage": "postgres", "database": "unreachable"}
 
 
 def test_store_and_read_in_day_order():
@@ -54,3 +71,19 @@ def test_simulation_config_roundtrip():
     r = client.put("/simulation", json={"seconds_per_day": 1.5, "total_days": 42})
     assert r.status_code == 200
     assert client.get("/simulation").json() == {"seconds_per_day": 1.5, "total_days": 42}
+
+
+def test_reset_refused_by_default(monkeypatch):
+    monkeypatch.setattr(main, "ALLOW_RESET", False)
+    post_day(1, 1)
+    assert client.delete("/readings").status_code == 403
+    assert len(client.get("/readings/1").json()) == 1
+
+
+def test_reset_clears_everything_when_allowed(monkeypatch):
+    monkeypatch.setattr(main, "ALLOW_RESET", True)
+    post_day(1, 1)
+    post_day(2, 1)
+    assert client.delete("/readings").status_code == 204
+    assert client.get("/readings/1").json() == []
+    assert client.get("/health").json()["readings"] == 0

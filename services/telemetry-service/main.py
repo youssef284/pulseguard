@@ -3,17 +3,24 @@
 Deliberately knows nothing about patients beyond their id, and nothing
 about what a reading means. Today the simulator posts here; later a patient
 app does. Readings live behind a ReadingStore (store.py): PostgreSQL when
-DATABASE_URL is set, otherwise in memory.
+DATABASE_URL is set, otherwise in memory. Clearing all readings is allowed
+only when ALLOW_RESET=true.
 """
 
+import logging
+import os
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 
 from db import database_url, make_engine
 from models import DailyReading, SimulationConfig
 from store import InMemoryReadingStore, PostgresReadingStore, ReadingStore
+
+log = logging.getLogger("telemetry")
 
 app = FastAPI(title="PulseGuard Telemetry Service", version="0.3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -29,6 +36,11 @@ def make_store() -> ReadingStore:
 
 store: ReadingStore = make_store()
 
+# DELETE /readings wipes every patient's data. The simulator uses it to replay
+# from day 1, so it works only when the service is started with ALLOW_RESET=true
+# (Docker Compose sets it for the demo).
+ALLOW_RESET = os.getenv("ALLOW_RESET", "false").lower() in ("1", "true", "yes")
+
 # Set by the simulator so the dashboard can label demo time. Demo state only,
 # so it stays in memory.
 SIMULATION: dict[str, Optional[float]] = {"seconds_per_day": None, "total_days": None}
@@ -36,7 +48,14 @@ SIMULATION: dict[str, Optional[float]] = {"seconds_per_day": None, "total_days":
 
 @app.get("/health")
 def health():
-    patients_with_data, readings = store.counts()
+    """200 when readings can be served, 503 when the database cannot be reached."""
+    try:
+        patients_with_data, readings = store.counts()
+    except OperationalError as exc:
+        log.warning("Health check failed, database unreachable: %s", exc.orig)
+        return JSONResponse(status_code=503, content={
+            "status": "unavailable", "service": "telemetry", "storage": store.name,
+            "database": "unreachable"})
     return {"status": "ok", "service": "telemetry", "storage": store.name,
             "patients_with_data": patients_with_data,
             "readings": readings}
@@ -57,7 +76,10 @@ def get_readings(patient_id: int):
 
 @app.delete("/readings", status_code=204)
 def reset_readings():
-    """Clear everything so the simulator can replay from day 1."""
+    """Clear everything so the simulator can replay from day 1. Demo only."""
+    if not ALLOW_RESET:
+        raise HTTPException(status_code=403,
+                            detail="Reset is disabled. Start the service with ALLOW_RESET=true to allow it.")
     store.clear()
 
 

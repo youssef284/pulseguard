@@ -1,4 +1,5 @@
-# PulseGuard prototype: three services, the GP dashboard, the simulator and PostgreSQL.
+# PulseGuard prototype: three services, the GP dashboard, the simulator and PostgreSQL,
+# plus a one-off job that migrates the telemetry database before telemetry starts.
 #
 #   cp .env.example .env      # first time only, then set your own passwords
 #   docker compose up --build
@@ -34,10 +35,33 @@ services:
     ports:
       - "8001:8000"
 
+  # One-off job: brings telemetry_db up to the latest Alembic migration, then exits.
+  # Same image as telemetry-service; telemetry-service starts only if this succeeds.
+  telemetry-migrate:
+    build: ./services/telemetry-service
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql://telemetry_user:${TELEMETRY_DB_PASSWORD:?set it in .env (copy .env.example)}@postgres:5432/telemetry_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
   telemetry-service:
     build: ./services/telemetry-service
+    environment:
+      DATABASE_URL: postgresql://telemetry_user:${TELEMETRY_DB_PASSWORD:?set it in .env (copy .env.example)}@postgres:5432/telemetry_db
+      # Lets the simulator clear all readings when it starts a replay.
+      # Demo only: leave it unset anywhere real data is kept.
+      ALLOW_RESET: "true"
     ports:
       - "8002:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      telemetry-migrate:
+        condition: service_completed_successfully
 
   alert-service:
     build: ./services/alert-service
