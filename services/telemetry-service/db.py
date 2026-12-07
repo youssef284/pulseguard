@@ -11,9 +11,10 @@ from typing import Optional
 from sqlalchemy import Engine, create_engine
 
 
-def database_url() -> Optional[str]:
-    """DATABASE_URL with the psycopg 3 driver filled in, or None if unset."""
-    url = os.environ.get("DATABASE_URL", "").strip()
+def database_url(variable: str = "DATABASE_URL") -> Optional[str]:
+    """The URL in that environment variable with the psycopg 3 driver filled in,
+    or None if it is unset. The tests read TEST_DATABASE_URL the same way."""
+    url = os.environ.get(variable, "").strip()
     if not url:
         return None
     # A plain postgresql:// URL would make SQLAlchemy look for psycopg2,
