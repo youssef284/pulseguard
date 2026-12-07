@@ -4,6 +4,9 @@ Base URLs come from the environment so the same image runs under compose
 (service names) and on a laptop (localhost ports). Every call has a short
 timeout and turns a connection failure into a 503 with a clear message,
 so the dashboard can say which dependency is down instead of hanging.
+
+One shared client keeps connections open between calls. Opening a new
+client for every call was the main cost of a dashboard refresh.
 """
 
 import os
@@ -17,10 +20,17 @@ PATIENT_URL = os.getenv("PATIENT_SERVICE_URL", "http://127.0.0.1:8001").rstrip("
 TELEMETRY_URL = os.getenv("TELEMETRY_SERVICE_URL", "http://127.0.0.1:8002").rstrip("/")
 TIMEOUT = float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "3"))
 
+_client = httpx.Client(timeout=TIMEOUT)
+
+
+def close() -> None:
+    """Close the shared client's connections when the service stops."""
+    _client.close()
+
 
 def _get(base: str, path: str, service: str):
     try:
-        response = httpx.get(f"{base}{path}", timeout=TIMEOUT)
+        response = _client.get(f"{base}{path}")
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=503,
                             detail=f"{service} service unreachable at {base}: {type(exc).__name__}")
@@ -55,7 +65,7 @@ def upstream_status() -> dict[str, str]:
     status = {}
     for name, base in (("patient", PATIENT_URL), ("telemetry", TELEMETRY_URL)):
         try:
-            httpx.get(f"{base}/health", timeout=TIMEOUT).raise_for_status()
+            _client.get(f"{base}/health").raise_for_status()
             status[name] = "up"
         except httpx.HTTPError:
             status[name] = "down"

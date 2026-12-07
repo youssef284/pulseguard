@@ -5,6 +5,8 @@ service and readings from the telemetry service, then computes the
 expected band, the resting heart rate baseline and the three flags.
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -12,7 +14,13 @@ import clients
 from models import Patient, PatientDetail, PatientSummary
 from recovery import band_series, baseline_hr, evaluate, week_of
 
-app = FastAPI(title="PulseGuard Alert Service", version="0.3.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    clients.close()
+
+
+app = FastAPI(title="PulseGuard Alert Service", version="0.3.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
