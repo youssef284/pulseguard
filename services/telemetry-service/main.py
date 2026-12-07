@@ -11,7 +11,7 @@ import logging
 import os
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
@@ -40,6 +40,13 @@ store: ReadingStore = make_store()
 # from day 1, so it works only when the service is started with ALLOW_RESET=true
 # (Docker Compose sets it for the demo).
 ALLOW_RESET = os.getenv("ALLOW_RESET", "false").lower() in ("1", "true", "yes")
+
+@app.exception_handler(OperationalError)
+async def database_unreachable(request: Request, exc: OperationalError):
+    """On any endpoint, a lost database connection is a 503 rather than a bare 500."""
+    log.warning("%s %s failed, database unreachable: %s", request.method, request.url.path, exc.orig)
+    return JSONResponse(status_code=503, content={"detail": "Database unreachable"})
+
 
 # Set by the simulator so the dashboard can label demo time. Demo state only,
 # so it stays in memory.

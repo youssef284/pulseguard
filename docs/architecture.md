@@ -50,7 +50,7 @@ Responsibilities:
 
 Readings are kept behind a `ReadingStore` interface: in PostgreSQL when `DATABASE_URL` is set, as it is under Docker Compose, and in memory otherwise ([ADR 0005](adr/0005-postgresql-database-per-service.md)). The simulator configuration is demo state and stays in memory.
 
-`/health` answers `503` when the database is unreachable, and `DELETE /readings` works only when the service runs with `ALLOW_RESET=true` (see [smaller decisions](adr/index.md#smaller-decisions)).
+Every endpoint answers `503` when the database is unreachable, with `/health` saying why, and `DELETE /readings` works only when the service runs with `ALLOW_RESET=true` (see [smaller decisions](adr/index.md#smaller-decisions)).
 
 A reading contains:
 

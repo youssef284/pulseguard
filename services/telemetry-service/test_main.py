@@ -27,12 +27,25 @@ def test_health():
     assert r.json()["service"] == "telemetry"
 
 
+def database_down():
+    return OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+
 class UnreachableStore:
     """Stands in for PostgreSQL when the database is down."""
     name = "postgres"
 
     def counts(self):
-        raise OperationalError("SELECT count(*)", {}, Exception("connection refused"))
+        raise database_down()
+
+    def upsert(self, reading):
+        raise database_down()
+
+    def list_for_patient(self, patient_id):
+        raise database_down()
+
+    def clear(self):
+        raise database_down()
 
 
 def test_health_when_database_unreachable(monkeypatch):
@@ -41,6 +54,14 @@ def test_health_when_database_unreachable(monkeypatch):
     assert r.status_code == 503
     assert r.json() == {"status": "unavailable", "service": "telemetry",
                         "storage": "postgres", "database": "unreachable"}
+
+
+def test_readings_endpoints_return_503_when_database_unreachable(monkeypatch):
+    monkeypatch.setattr(main, "store", UnreachableStore())
+    monkeypatch.setattr(main, "ALLOW_RESET", True)
+    for response in (client.get("/readings/1"), post_day(1, 1), client.delete("/readings")):
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Database unreachable"}
 
 
 def test_store_and_read_in_day_order():

@@ -119,6 +119,8 @@ Request body:
 
 `recorded_at` is optional. If it is missing, the service uses the current time. Times are stored in UTC.
 
+Returns `503` with `{"detail": "Database unreachable"}` if the database cannot be reached.
+
 Returns `422` if a value is out of range: `day` from 1, `steps` from 0, `resting_hr` 30–200, `sleep_hours` 0–24, `pain` 0–10.
 
 ### GET /readings/{patient_id}
@@ -126,6 +128,8 @@ Returns `422` if a value is out of range: `day` from 1, `steps` from 0, `resting
 Returns all readings for a patient, ordered by day.
 
 Returns `[]` if no readings exist.
+
+Returns `503` with `{"detail": "Database unreachable"}` if the database cannot be reached.
 
 Response:
 
@@ -150,6 +154,8 @@ Deletes all readings for all patients. The simulator calls it at the start of ea
 Returns `204`.
 
 Returns `403` unless the service was started with `ALLOW_RESET=true`. Docker Compose sets it for the demo; leave it unset anywhere real data is kept.
+
+Returns `503` with `{"detail": "Database unreachable"}` if the database cannot be reached.
 
 ### GET /simulation
 
