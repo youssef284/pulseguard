@@ -22,6 +22,10 @@ flags override both):
   SIM_INTERVAL           seconds per recovery day  default 2
   SIM_DAYS               days to replay            default 42
   SIM_LOOP               restart after the last day (true/false)
+
+If telemetry is unreachable or answers with a server error, the simulator
+waits and retries the same request, so a restart or database outage pauses
+the replay instead of ending it.
 """
 
 import argparse
@@ -37,6 +41,7 @@ ALERT_URL = os.getenv("ALERT_SERVICE_URL", "http://localhost:8003").rstrip("/")
 # Mid-band daily step target per week for an unaided walker.
 STEP_TARGET_BY_WEEK = {1: 2000, 2: 2600, 3: 3100, 4: 3600, 5: 4000, 6: 4300}
 ABILITY_FACTOR = {"unaided": 1.0, "stick": 0.85, "frame": 0.70}
+RETRY_SECONDS = 2
 
 PROFILES = [
     # id, name, walking ability, resting HR baseline, personal effort factor
@@ -111,13 +116,37 @@ def wait_for(url: str, name: str, attempts: int = 30) -> None:
     raise SystemExit(f"{name} service not reachable at {url}")
 
 
+def call(method: str, url: str, **kwargs) -> requests.Response:
+    """Send a request, waiting through outages.
+
+    Connection errors, timeouts and 5xx answers are retried every few seconds
+    until the service is back. Any other answer is returned as it is.
+    """
+    waiting = False
+    while True:
+        try:
+            response = requests.request(method, url, timeout=5, **kwargs)
+            if response.status_code < 500:
+                if waiting:
+                    print(f"         {url} is back, carrying on")
+                return response
+            problem = f"answered {response.status_code}"
+        except requests.RequestException as exc:
+            problem = type(exc).__name__
+        if not waiting:
+            print(f"         {url} unavailable ({problem}), retrying every {RETRY_SECONDS}s")
+            waiting = True
+        time.sleep(RETRY_SECONDS)
+
+
 def flagged_names() -> dict[str, list[str]]:
+    """Flagged patients for the console log. Any problem just skips the log line."""
     try:
         summaries = requests.get(f"{ALERT_URL}/patients", timeout=3).json()
-    except (requests.RequestException, ValueError):
+        return {s["patient"]["name"]: [f["name"] for f in s["flags"] if f["status"] == "flagged"]
+                for s in summaries if s["flag_count"]}
+    except (requests.RequestException, ValueError, KeyError, TypeError):
         return {}
-    return {s["patient"]["name"]: [f["name"] for f in s["flags"] if f["status"] == "flagged"]
-            for s in summaries if s["flag_count"]}
 
 
 def env_bool(name: str) -> bool:
@@ -134,16 +163,17 @@ def main() -> None:
     args = parser.parse_args()
 
     wait_for(TELEMETRY_URL, "telemetry")
-    requests.put(f"{TELEMETRY_URL}/simulation",
-                 json={"seconds_per_day": args.interval, "total_days": args.days}, timeout=5)
+    call("PUT", f"{TELEMETRY_URL}/simulation",
+         json={"seconds_per_day": args.interval, "total_days": args.days})
 
     while True:
-        requests.delete(f"{TELEMETRY_URL}/readings", timeout=5)
+        if call("DELETE", f"{TELEMETRY_URL}/readings").status_code == 403:
+            print("Telemetry refused the reset (ALLOW_RESET is not set), so days are overwritten instead")
         print(f"Replaying {args.days} days for {len(PROFILES)} patients, {args.interval}s per day")
         for day in range(1, args.days + 1):
             for pid, name, ability, hr_base, effort in PROFILES:
                 payload = reading_for(pid, ability, hr_base, effort, day)
-                requests.post(f"{TELEMETRY_URL}/readings", json=payload, timeout=5)
+                call("POST", f"{TELEMETRY_URL}/readings", json=payload)
                 print(f"day {day:2d}  {name:12s} steps {payload['steps']:5d}  hr {payload['resting_hr']:3d}  "
                       f"sleep {payload['sleep_hours']:4.1f}  pain {payload['pain']}")
             flags = flagged_names()

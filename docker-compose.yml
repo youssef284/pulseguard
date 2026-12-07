@@ -86,6 +86,8 @@ services:
 
   simulator:
     build: ./simulator
+    # The simulator waits through outages itself; this restarts it after anything unexpected.
+    restart: on-failure
     environment:
       TELEMETRY_SERVICE_URL: http://telemetry-service:8000
       ALERT_SERVICE_URL: http://alert-service:8000
