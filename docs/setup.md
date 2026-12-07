@@ -15,13 +15,13 @@ The following software must be installed:
 ## Clone Repository
 
 ```bash
-git clone https://github.com/Ibukunn7/pulseguard-prototype.git
+git clone https://github.com/youssef284/pulseguard.git
 ```
 
 Navigate into the repository:
 
 ```bash
-cd pulseguard-prototype
+cd pulseguard
 ```
 
 ## Running with Docker Compose
