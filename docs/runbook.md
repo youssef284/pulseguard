@@ -120,7 +120,7 @@ taskkill /PID <pid> /F
 
 ### No Patient Data After Startup
 
-Possible cause: simulator has not started yet or exited early. The simulator exits if the telemetry or alert service is briefly unavailable (see Known Limitations).
+Possible cause: simulator has not started yet or exited early. It waits through short outages of the telemetry service by itself, and Compose restarts it if it exits with an error.
 
 Solution:
 
@@ -131,7 +131,7 @@ docker compose restart simulator
 
 ### Telemetry Shows as Down: Database Unreachable
 
-Symptoms: `http://localhost:8002/health` returns `503` with `"database": "unreachable"`, and the dashboard shows telemetry as down. After about 50 seconds Docker also marks `telemetry-service` as unhealthy.
+Symptoms: `http://localhost:8002/health` returns `503` with `"database": "unreachable"`, the other telemetry endpoints return `503` with `"Database unreachable"`, and the dashboard shows telemetry as down. After about 50 seconds Docker also marks `telemetry-service` as unhealthy. The simulator logs that telemetry is unavailable and pauses.
 
 Possible cause: the `postgres` container is stopped or failing.
 
@@ -143,7 +143,7 @@ docker compose logs postgres
 docker compose start postgres
 ```
 
-Telemetry reconnects by itself once PostgreSQL is healthy; it does not need a restart.
+Telemetry reconnects by itself once PostgreSQL is healthy; it does not need a restart. The simulator then carries on from the day it paused on.
 
 ### Telemetry Does Not Start: Migration Failed
 
@@ -173,11 +173,6 @@ To delete the database completely, remove its volume. This permanently deletes e
 docker compose down -v
 docker compose up --build
 ```
-
-## Known Limitations
-
-- The simulator exits if the telemetry or alert service is unreachable for a moment, for example while telemetry restarts. Restart it with `docker compose restart simulator`.
-- While the database is down, `POST /readings` and `GET /readings/{patient_id}` return a plain `500` error. Only `/health` explains the cause.
 
 ## Future Operational Features
 

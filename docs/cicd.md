@@ -60,9 +60,11 @@ pip install -r docs/requirements.txt
 mkdocs build --strict
 ```
 
-## Running CI on a Fork
+## Working With Pull Requests
 
-GitHub turns Actions off on a new fork. Enable them in the fork's **Actions** tab, then open a pull request into the fork's `main` branch to see every job run.
+Changes are made on a branch and reach `main` through a pull request. CI runs on the pull request and again on every push to it; merge once every job is green. Merging into `main` also publishes the docs site.
+
+GitHub turns Actions off on a new fork. Enable them once in the fork's **Actions** tab. When opening a pull request from a fork, check that the base repository is the fork itself, not the repository it was forked from.
 
 ## Planned
 

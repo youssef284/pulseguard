@@ -21,10 +21,17 @@ Telemetry readings are now stored in PostgreSQL and survive restarts.
 - Telemetry `/health` now reports `storage` (`memory` or `postgres`), and returns `503` when the database is unreachable.
 - `DELETE /readings` returns `403` unless telemetry runs with `ALLOW_RESET=true`. Docker Compose sets it for the demo.
 - `recorded_at` is stored and returned in UTC, so it now ends in `Z`.
+- Every telemetry endpoint returns `503` with `"Database unreachable"`, instead of a bare `500`, when the database is down.
+
+### Reliability and Performance
+
+- The simulator waits and retries through outages instead of exiting, and Compose restarts it if it fails.
+- The alert service reuses one HTTP client instead of opening one per call. In Docker with the same data, the ranked patient list went from 79 ms to 26 ms (median), and a patient's detail from 38 ms to 13 ms.
+- All three services now report version 0.4.0.
 
 ### Tests and CI
 
-- Telemetry store tests also run against PostgreSQL when `TEST_DATABASE_URL` points at a `_test` database.
+- Telemetry store tests also run against PostgreSQL when `TEST_DATABASE_URL` points at a `_test` database, including tests that the database rejects out-of-range values.
 - New CI job: telemetry tests on PostgreSQL, with `alembic check` to catch a model change without a migration.
 - New end-to-end smoke test, `scripts/smoke_test.py`. CI runs it against the full Compose stack.
 

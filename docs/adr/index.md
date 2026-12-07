@@ -28,8 +28,11 @@ ADRs 0001 to 0004 cover decisions made before December 2026 and were written aft
 | Posting the same patient and day again replaces the earlier reading (upsert) | Keeps the prototype's behaviour of one reading per patient per day | Dec 2026 |
 | `recorded_at` is stored in UTC (`timestamptz`) | One time zone everywhere; the API returns times ending in `Z` | Dec 2026 |
 | `sleep_hours` is `double precision` | Minute-level sleep data from wearables isn't silently rounded | Dec 2026 |
-| Telemetry's `/health` answers `503`, with `"database": "unreachable"`, when the database is down | A clear signal for the dashboard and Docker. A `/health` and `/ready` split is planned for Kubernetes. | Dec 2026 |
+| Telemetry answers `503` on every endpoint when the database is down, and `/health` adds `"database": "unreachable"` | Clients can tell an outage from a bug; a clear signal for the dashboard and Docker. A `/health` and `/ready` split is planned for Kubernetes. | Dec 2026 |
 | `DELETE /readings` works only when telemetry runs with `ALLOW_RESET=true` | The demo can reset, but one request can't wipe a real deployment | Dec 2026 |
+| The simulator waits and retries through outages, and Compose restarts it with `restart: on-failure` | A restart or database outage pauses the demo instead of ending it or replaying from day 1 | Dec 2026 |
+| Work on a branch and merge into `main` through a pull request once CI passes | `main` only gets tested code, and merging publishes the docs site | Dec 2026 |
+| One version number for the whole project (`0.4.0`), not one per service | Simple while the services are released together. Worth revisiting once they're deployed separately. | Dec 2026 |
 
 ## Adding a Record
 
