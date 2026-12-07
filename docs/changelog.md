@@ -4,6 +4,37 @@ All notable changes to the PulseGuard project are documented in this file.
 
 ---
 
+## Version 0.4.0 - December 2026
+
+### PostgreSQL Storage for Telemetry
+
+Telemetry readings are now stored in PostgreSQL and survive restarts.
+
+- PostgreSQL 16 runs in Docker Compose, with a separate database and login per service. Telemetry is the first to use it (`telemetry_db`, `telemetry_user`).
+- Passwords come from a git-ignored `.env` file. Copy `.env.example` the first time.
+- Readings are stored behind a `ReadingStore` interface. PostgreSQL is used when `DATABASE_URL` is set, memory otherwise.
+- The `daily_readings` table is defined with SQLAlchemy Core and created by Alembic migrations.
+- A one-off `telemetry-migrate` job applies migrations before telemetry starts.
+
+### API Changes
+
+- Telemetry `/health` now reports `storage` (`memory` or `postgres`), and returns `503` when the database is unreachable.
+- `DELETE /readings` returns `403` unless telemetry runs with `ALLOW_RESET=true`. Docker Compose sets it for the demo.
+- `recorded_at` is stored and returned in UTC, so it now ends in `Z`.
+
+### Tests and CI
+
+- Telemetry store tests also run against PostgreSQL when `TEST_DATABASE_URL` points at a `_test` database.
+- New CI job: telemetry tests on PostgreSQL, with `alembic check` to catch a model change without a migration.
+- New end-to-end smoke test, `scripts/smoke_test.py`. CI runs it against the full Compose stack.
+
+### Documentation
+
+- Architecture Decision Records for the seven key decisions so far, and a table of smaller decisions, in `docs/adr/`.
+- Architecture, setup, API, runbook and testing pages updated for PostgreSQL. The CI/CD page is rewritten to match the workflows.
+
+---
+
 ## Version 0.3.0 - November 2026
 
 ### Microservices and Docker Compose

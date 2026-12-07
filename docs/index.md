@@ -13,6 +13,7 @@ The project currently consists of:
 - Alert and flag evaluation service
 - React frontend dashboard
 - Recovery simulator
+- PostgreSQL database for telemetry readings
 
 ## Project Goals
 
@@ -38,11 +39,17 @@ The primary goals of PulseGuard are:
 - FastAPI
 - Pydantic
 
+### Data
+
+- PostgreSQL
+- SQLAlchemy and Alembic
+
 ### Infrastructure
 
 - Docker
 - Docker Compose
 - Nginx
+- GitHub Actions
 
 ### Simulation
 
@@ -51,10 +58,8 @@ The primary goals of PulseGuard are:
 
 ## Future Technologies
 
-- PostgreSQL
 - Kubernetes
 - Terraform
-- GitHub Actions
 - Prometheus
 - Grafana
 - Argo CD
@@ -67,6 +72,11 @@ The following documentation is available:
 Describes the system design and component interactions.
 
 See: [architecture.md](architecture.md)
+
+**Architecture Decision Records**
+The key design decisions, the options considered and why each was chosen.
+
+See: [adr/index.md](adr/index.md)
 
 **Setup Guide**
 Instructions for running PulseGuard locally.
@@ -88,6 +98,11 @@ System startup and troubleshooting procedures.
 
 See: [runbook.md](runbook.md)
 
+**CI/CD**
+What the GitHub Actions workflows check, and how to run the same checks locally.
+
+See: [cicd.md](cicd.md)
+
 **Changelog**
 Project history and feature progression.
 
@@ -98,7 +113,7 @@ See: [changelog.md](changelog.md)
 The current prototype successfully demonstrates:
 
 - Patient registry with five knee replacement patients
-- Daily telemetry ingestion (steps, heart rate, sleep, pain)
+- Daily telemetry ingestion (steps, heart rate, sleep, pain), stored in PostgreSQL so it survives restarts
 - Three clinical flag rules evaluated against recovery history
 - GP dashboard ranking patients by urgency
 - Full stack containerised with Docker Compose
@@ -108,7 +123,7 @@ The current prototype successfully demonstrates:
 
 Planned enhancements include:
 
-- PostgreSQL integration
+- PostgreSQL for the patient service
 - Authentication and authorisation
 - HealthKit and Health Connect wearable integration
 - GP controls: acknowledge, snooze, per-patient thresholds

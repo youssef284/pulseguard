@@ -71,7 +71,30 @@ Request body:
 
 ### GET /health
 
-Returns the health status of the service.
+Returns the health status of the service, where readings are stored (`memory` or `postgres`) and how many there are.
+
+Response (`200`):
+
+```json
+{
+  "status": "ok",
+  "service": "telemetry",
+  "storage": "postgres",
+  "patients_with_data": 5,
+  "readings": 210
+}
+```
+
+If the database cannot be reached, it returns `503` instead:
+
+```json
+{
+  "status": "unavailable",
+  "service": "telemetry",
+  "storage": "postgres",
+  "database": "unreachable"
+}
+```
 
 ### POST /readings
 
@@ -94,17 +117,39 @@ Request body:
 }
 ```
 
+`recorded_at` is optional. If it is missing, the service uses the current time. Times are stored in UTC.
+
+Returns `422` if a value is out of range: `day` from 1, `steps` from 0, `resting_hr` 30–200, `sleep_hours` 0–24, `pain` 0–10.
+
 ### GET /readings/{patient_id}
 
 Returns all readings for a patient, ordered by day.
 
 Returns `[]` if no readings exist.
 
+Response:
+
+```json
+[
+  {
+    "patient_id": 1,
+    "day": 1,
+    "steps": 2253,
+    "resting_hr": 63,
+    "sleep_hours": 5.6,
+    "pain": 6,
+    "recorded_at": "2026-12-07T10:15:02.123456Z"
+  }
+]
+```
+
 ### DELETE /readings
 
-Deletes all readings for all patients.
+Deletes all readings for all patients. The simulator calls it at the start of each replay.
 
 Returns `204`.
+
+Returns `403` unless the service was started with `ALLOW_RESET=true`. Docker Compose sets it for the demo; leave it unset anywhere real data is kept.
 
 ### GET /simulation
 
@@ -144,14 +189,16 @@ Returns the health status of the service.
 
 Returns the health status of all three services and the current simulator configuration.
 
+A service is `up` when its `/health` answers `200`, otherwise `down`. For example, telemetry shows as `down` while its database is unreachable.
+
 Response:
 
 ```json
 {
   "services": {
-    "alert": "ok",
-    "patient": "ok",
-    "telemetry": "ok"
+    "alert": "up",
+    "patient": "up",
+    "telemetry": "up"
   },
   "simulation": {
     "seconds_per_day": 1.5,
